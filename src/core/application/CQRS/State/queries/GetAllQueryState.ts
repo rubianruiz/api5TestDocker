@@ -3,24 +3,24 @@ import { QueryHandler, IQueryHandler } from "@nestjs/cqrs";
 import { ElasticsearchService } from "@nestjs/elasticsearch";
 import { InjectModel } from "@nestjs/sequelize";
 import { State } from "../../../../../infrastructure/persistence/api5TestDocker/configuration/State";
-import { GetAllPaginatedDTO } from "../../../DTO/queries/GetAllPaginatedDTO";
+import { GetAllPaginatedStateDTO } from "../../../DTO/queries/StateQueriesDTO";
 
-@QueryHandler(GetAllPaginatedDTO)
-export class GetAllQueryState implements IQueryHandler<GetAllPaginatedDTO> {
+@QueryHandler(GetAllPaginatedStateDTO)
+export class GetAllQueryState implements IQueryHandler<GetAllPaginatedStateDTO> {
     constructor(@InjectModel(State, new ConfigService().get<string>('database_database_name')) private readonly state: typeof State, private readonly elasticsearchService: ElasticsearchService) {
     }
 
-    public async execute(command: GetAllPaginatedDTO): Promise<State[]> {
+    public async execute(command: GetAllPaginatedStateDTO): Promise<State[]> {
 
         const body = await this.elasticsearchService.search({
             index: 'state',
             body: {
-                from: command.page - 1,
+                from: (command.page - 1) * command.limit,
                 size: command.limit,
             },
         });
         return body.hits.hits.map((data) =>
-            Object.assign(new State(), data._source),
+            this.state.build(data._source as any, { isNewRecord: false }),
         );
 
     }

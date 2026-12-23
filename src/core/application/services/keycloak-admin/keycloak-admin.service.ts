@@ -11,7 +11,8 @@ export class KeycloakAdminService {
   protected async initAdmin() {
     const KCadmCli = (await this.dynamicKeyCloakImport()).default;
     this._kcAdminClient = new KCadmCli({
-      baseUrl: 'http://localhost:8080',
+      baseUrl:
+        process.env.service_keycloak_server_baseUrl || 'http://localhost:8080',
       realmName: 'master',
     });
     await this._kcAdminClient.auth({

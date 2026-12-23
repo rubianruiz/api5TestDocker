@@ -13,8 +13,10 @@ import {
 } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { City } from 'src/infrastructure/persistence/api5TestDocker/configuration/City';
-import { GetByIdDTO } from 'src/core/application/DTO/queries/GetByIdDTO';
-import { GetAllPaginatedDTO } from 'src/core/application/DTO/queries/GetAllPaginatedDTO';
+import {
+  GetAllPaginatedCityDTO,
+  GetByIdCityDTO,
+} from 'src/core/application/DTO/queries/CityQueriesDTO';
 import { CreateActionDTOCity } from 'src/core/application/DTO/http/City/CreateActionDTOCity';
 import { UpdateActionDTOCity } from 'src/core/application/DTO/http/City/UpdateActionDTOCity';
 import { DeleteActionDTOCity } from 'src/core/application/DTO/http/City/DeleteActionDTOCity';
@@ -35,14 +37,14 @@ export class CityControllerHttp {
   ) {}
 
   @Get()
-  public async Get(@Query() body: GetAllPaginatedDTO): Promise<City[]> {
+  public async Get(@Query() body: GetAllPaginatedCityDTO): Promise<City[]> {
     return await this.queryBus.execute(body);
   }
 
   @Get(':id')
   public async GetById(@Param('id') id: string): Promise<City[]> {
     return await this.queryBus.execute(
-      await this.paramIdDtoValidatorCqrs.validateIdDTO(GetByIdDTO, id),
+      await this.paramIdDtoValidatorCqrs.validateIdDTO(GetByIdCityDTO, id),
     );
   }
 
@@ -61,10 +63,9 @@ export class CityControllerHttp {
     @Param('Id') Id: string,
     @Body() body: CityControllerHttpOmitId,
   ): Promise<City> {
-    await this.paramIdDtoValidatorCqrs.validateIdDTO(UpdateActionDTOCity, Id);
     const updateData: UpdateActionDTOCity = Object.assign(
       new UpdateActionDTOCity(),
-      { Id, ...body },
+      { ...body, Id },
     );
     await this.paramIdDtoValidatorCqrs.validateDto(updateData);
     return await this.commandBus.execute(updateData);
