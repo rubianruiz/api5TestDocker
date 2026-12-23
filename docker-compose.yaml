@@ -1,26 +1,89 @@
-version: '3.8'
 services:
-  grafana:
-    image: grafana/grafana
+  api:
+    build: .
+    env_file: .env
+    environment:
+      # Inside the compose network, services are reached by name, not localhost
+      manage_external_services: 'false'
+      project_host: 0.0.0.0
+      database_host: sqlserver
+      database_port: 1433
+      elastic_search_end_point: http://elasticsearch:9200
+      service_keycloak_server_baseUrl: http://keycloak:8080
     ports:
-      - ${service_grafana_host_port}:${service_grafana_container_port}
-    hostname: api5TestDocker_server_grafana
-    container_name: api5TestDocker_server_grafana
+      - '${project_running_port}:${project_running_port}'
     depends_on:
-      - prometheus
-  redis:
-    image: redis:latest
-    ports:
-      - ${service_redis_host_port}:${service_redis_container_port}
-    hostname: api5TestDocker_server_redis
-    container_name: api5TestDocker_server_redis
-  sqlServer:
+      sqlserver-init:
+        condition: service_completed_successfully
+      elasticsearch:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+
+  sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-latest
     environment:
       ACCEPT_EULA: 'Y'
-      SA_PASSWORD: YourStrong@Passw0rd
+      MSSQL_SA_PASSWORD: ${database_password}
     ports:
-      - '5510:1433'
+      - '${database_port}:1433'
+    healthcheck:
+      test: /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -Q "SELECT 1" -b -o /dev/null
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  # Runs once: creates the database if it does not exist, then exits
+  sqlserver-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      SQLCMDPASSWORD: ${database_password}
+      DB_NAME: ${database_database_name}
+    entrypoint: ['/bin/bash', '-c']
+    command:
+      - >-
+        /opt/mssql-tools18/bin/sqlcmd -C -b -S sqlserver -U sa
+        -Q "IF DB_ID('$$DB_NAME') IS NULL CREATE DATABASE [$$DB_NAME]"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+
+  elasticsearch:
+    image: elasticsearch:7.17.9
+    environment:
+      - discovery.type=single-node
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    ports:
+      - '9200:9200'
+      - '9300:9300'
+    healthcheck:
+      test: curl -fs http://localhost:9200/_cluster/health || exit 1
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  keycloak:
+    image: keycloak/keycloak:25.0
+    command: start-dev
+    environment:
+      KEYCLOAK_ADMIN: ${service_keycloak_server_username}
+      KEYCLOAK_ADMIN_PASSWORD: ${service_keycloak_server_password}
+      KC_DB: mssql
+      KC_DB_URL: jdbc:sqlserver://sqlserver:1433;databaseName=${database_database_name};encrypt=false
+      KC_DB_USERNAME: ${database_username}
+      KC_DB_PASSWORD: ${database_password}
+    ports:
+      - '8080:8080'
+    depends_on:
+      sqlserver-init:
+        condition: service_completed_successfully
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - '${service_redis_host_port}:${service_redis_container_port}'
+
   prometheus:
     image: prom/prometheus
     ports:
@@ -29,13 +92,10 @@ services:
       - ./docker/volumes/prometheus:/etc/prometheus
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
-  elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:7.14.0
+
+  grafana:
+    image: grafana/grafana
     ports:
-      - '9200:9200'
-      - '9300:9300'
-    environment:
-      - discovery.type=single-node
-networks:
-  backend:
-    driver: bridge
+      - '${service_grafana_host_port}:${service_grafana_container_port}'
+    depends_on:
+      - prometheus

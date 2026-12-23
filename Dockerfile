@@ -1,21 +1,18 @@
-# Use the official Node.js image as a base
-FROM node:20-alpine
-
-# Set the working directory inside the container
+# Build stage: installs every dependency and compiles TypeScript
+FROM node:20-alpine AS build
 WORKDIR /usr/src/app
-
-# Copy package.json and package-lock.json to the working directory
 COPY package*.json ./
-
-# Install dependencies
 RUN npm ci
-
-# Copy the rest of the application code
 COPY . .
+RUN npm run build && npm prune --omit=dev
 
-# Expose the port that the NestJS application listens on
-EXPOSE 3000
-
-# Command to run the NestJS application
-CMD ["npm", "run", "build && npm start"]
-
+# Runtime stage: only the compiled code and production dependencies
+FROM node:20-alpine
+WORKDIR /usr/src/app
+ENV NODE_ENV=production
+COPY --from=build /usr/src/app/package*.json ./
+COPY --from=build /usr/src/app/node_modules ./node_modules
+COPY --from=build /usr/src/app/dist ./dist
+USER node
+EXPOSE 3003
+CMD ["node", "dist/main"]

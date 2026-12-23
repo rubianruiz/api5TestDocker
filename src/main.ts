@@ -20,7 +20,10 @@ class Main {
 
   private async startServices(): Promise<void> {
     try {
-      await this.externalServices.startServices();
+      // docker compose already runs these services, so it sets this to 'false'
+      if (process.env.manage_external_services !== 'false') {
+        await this.externalServices.startServices();
+      }
       await this.bootstrap();
     } catch (error) {
       console.error('Error during application startup:', error);
@@ -38,7 +41,10 @@ class Main {
     this.setupPipes();
     this.setupSwagger();
 
-    await this.app.listen(process.env.project_running_port);
+    await this.app.listen(
+      process.env.project_running_port,
+      process.env.project_host || 'localhost',
+    );
     console.log(
       'Application is running on port: ',
       process.env.project_running_port,
