@@ -3,14 +3,14 @@ import { QueryHandler, IQueryHandler } from "@nestjs/cqrs";
 import { InjectModel } from "@nestjs/sequelize";
 import { Op } from "sequelize";
 import { City } from "../../../../../infrastructure/persistence/api5TestDocker/configuration/City";
-import { GetBySearchDTO } from "../../../DTO/queries/GetBySearchDTO";
+import { GetBySearchCityDTO } from "../../../DTO/queries/CityQueriesDTO";
 
-@QueryHandler(GetBySearchDTO)
-export class GetBySearchCity implements IQueryHandler<GetBySearchDTO> {
+@QueryHandler(GetBySearchCityDTO)
+export class GetBySearchCity implements IQueryHandler<GetBySearchCityDTO> {
     constructor(@InjectModel(City, new ConfigService().get<string>('database_database_name')) private readonly city: typeof City) {
     }
 
-    public async execute(query: GetBySearchDTO): Promise<City[]> {
+    public async execute(query: GetBySearchCityDTO): Promise<City[]> {
 
         const { propertyName, searchExpression } = query;
         return await this.city.findAll({

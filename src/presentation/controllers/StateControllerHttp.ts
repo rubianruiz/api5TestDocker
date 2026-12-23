@@ -14,8 +14,10 @@ import { ParamIdDtoValidatorCqrsService } from 'param-id-validator';
 import { CreateActionDTOState } from 'src/core/application/DTO/http/State/CreateActionDTOState';
 import { DeleteActionDTOState } from 'src/core/application/DTO/http/State/DeleteActionDTOState';
 import { UpdateActionDTOState } from 'src/core/application/DTO/http/State/UpdateActionDTOState';
-import { GetAllPaginatedDTO } from 'src/core/application/DTO/queries/GetAllPaginatedDTO';
-import { GetByIdDTO } from 'src/core/application/DTO/queries/GetByIdDTO';
+import {
+  GetAllPaginatedStateDTO,
+  GetByIdStateDTO,
+} from 'src/core/application/DTO/queries/StateQueriesDTO';
 import { State } from 'src/infrastructure/persistence/api5TestDocker/configuration/State';
 
 export class StateControllerHttpOmitId extends OmitType(UpdateActionDTOState, [
@@ -32,14 +34,14 @@ export class StateControllerHttp {
   ) {}
 
   @Get()
-  public async Get(@Query() body: GetAllPaginatedDTO): Promise<State[]> {
+  public async Get(@Query() body: GetAllPaginatedStateDTO): Promise<State[]> {
     return await this.queryBus.execute(body);
   }
 
   @Get(':id')
   public async GetById(@Param('id') id: string): Promise<State[]> {
     return await this.queryBus.execute(
-      await this.paramIdDtoValidatorCqrs.validateIdDTO(GetByIdDTO, id),
+      await this.paramIdDtoValidatorCqrs.validateIdDTO(GetByIdStateDTO, id),
     );
   }
 
@@ -58,10 +60,9 @@ export class StateControllerHttp {
     @Param('Id') Id: string,
     @Body() body: StateControllerHttpOmitId,
   ): Promise<State> {
-    await this.paramIdDtoValidatorCqrs.validateIdDTO(UpdateActionDTOState, Id);
     const updateData: UpdateActionDTOState = Object.assign(
       new UpdateActionDTOState(),
-      { Id, ...body },
+      { ...body, Id },
     );
     await this.paramIdDtoValidatorCqrs.validateDto(updateData);
     return await this.commandBus.execute(updateData);
