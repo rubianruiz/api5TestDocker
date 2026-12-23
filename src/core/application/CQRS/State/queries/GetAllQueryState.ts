@@ -15,7 +15,7 @@ export class GetAllQueryState implements IQueryHandler<GetAllPaginatedStateDTO> 
         const body = await this.elasticsearchService.search({
             index: 'state',
             body: {
-                from: command.page - 1,
+                from: (command.page - 1) * command.limit,
                 size: command.limit,
             },
         });

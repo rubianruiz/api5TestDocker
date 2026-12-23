@@ -15,7 +15,7 @@ export class GetAllQueryCity implements IQueryHandler<GetAllPaginatedCityDTO> {
         const body = await this.elasticsearchService.search({
             index: 'city',
             body: {
-                from: command.page - 1,
+                from: (command.page - 1) * command.limit,
                 size: command.limit,
             },
         });

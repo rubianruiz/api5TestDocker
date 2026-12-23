@@ -23,6 +23,9 @@ describe('City and State queries', () => {
     city: { Id: 'e587ac72-7622-4f7c-949b-f8eb364fac7e', Name: 'Medellin' },
     state: { Id: '6f0fe710-6097-4129-b20a-78cba8c56f90', Name: 'Antioquia' },
   };
+  const search = jest.fn(async ({ index }) => ({
+    hits: { hits: [{ _source: documents[index] }] },
+  }));
   let queryBus: QueryBus;
 
   beforeAll(async () => {
@@ -41,11 +44,7 @@ describe('City and State queries', () => {
         { provide: getModelToken(State), useValue: State },
         {
           provide: ElasticsearchService,
-          useValue: {
-            search: async ({ index }) => ({
-              hits: { hits: [{ _source: documents[index] }] },
-            }),
-          },
+          useValue: { search },
         },
       ],
     }).compile();
@@ -68,4 +67,16 @@ describe('City and State queries', () => {
     expect(city.toJSON()).toMatchObject(documents.city);
     expect(state.toJSON()).toMatchObject(documents.state);
   });
+
+  it.each([GetAllPaginatedCityDTO, GetAllPaginatedStateDTO])(
+    'skips whole pages when listing with %p',
+    async (Query) => {
+      await queryBus.execute(
+        Object.assign(new Query(), { page: 3, limit: 10 }),
+      );
+      expect(search).toHaveBeenLastCalledWith(
+        expect.objectContaining({ body: { from: 20, size: 10 } }),
+      );
+    },
+  );
 });
